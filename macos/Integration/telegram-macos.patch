@@ -1,0 +1,675 @@
+diff --git a/Telegram-Mac/account/AccountContext.swift b/Telegram-Mac/account/AccountContext.swift
+index 3f75d3b5..391996b2 100644
+--- a/Telegram-Mac/account/AccountContext.swift
++++ b/Telegram-Mac/account/AccountContext.swift
+@@ -29,6 +29,11 @@ import LoomStore
+ #endif
+ import ApiCredentials
+ #if !SHARE
++private let conceptsDemoClockShift = ConceptsDemoClock.shift
++#else
++private let conceptsDemoClockShift: TimeInterval = 0
++#endif
++#if !SHARE
+ import HiddenChats
+ #endif
+ 
+@@ -819,13 +824,13 @@ final class AccountContext {
+         globalPeerHandler.set(.single(nil))
+         
+         if account.network.globalTime > 0 {
+-            timeDifference = floor(account.network.globalTime - Date().timeIntervalSince1970)
++            timeDifference = floor(account.network.globalTime - Date().timeIntervalSince1970) + conceptsDemoClockShift
+         }
+         
+         updateDifferenceDisposable.set((Signal<Void, NoError>.single(Void())
+             |> delay(5, queue: Queue.mainQueue()) |> restart).start(next: { [weak self, weak account] in
+                 if let account = account, account.network.globalTime > 0 {
+-                    self?.timeDifference = floor(account.network.globalTime - Date().timeIntervalSince1970)
++                    self?.timeDifference = floor(account.network.globalTime - Date().timeIntervalSince1970) + conceptsDemoClockShift
+                 }
+         }))
+         
+diff --git a/Telegram-Mac/app/OfflineAccountSeed.swift b/Telegram-Mac/app/OfflineAccountSeed.swift
+index cd74b79b..0f73f366 100644
+--- a/Telegram-Mac/app/OfflineAccountSeed.swift
++++ b/Telegram-Mac/app/OfflineAccountSeed.swift
+@@ -63,6 +63,7 @@ enum OfflineAccountSeed {
+     }
+ 
+     private static func storeMedia(account: UnauthorizedAccount, fixtures: String) {
++        ConceptsPredictedReplySeed.storeMedia(mediaBox: account.postbox.mediaBox, fixtures: fixtures)
+         for item in items {
+             if let data = FileManager.default.contents(atPath: fixtures + "/" + item.fixture) {
+                 account.postbox.mediaBox.storeResourceData(resource(item).id, data: data, synchronous: true)
+@@ -86,6 +87,9 @@ enum OfflineAccountSeed {
+     }
+ 
+     private static func populate(transaction: Transaction, fixtures: String) {
++        if ConceptsPredictedReplySeed.populate(transaction: transaction, selfId: selfId, friendId: friendId, fixtures: fixtures) {
++            return
++        }
+         transaction.updatePeersInternal([user(selfId, "Media", "Lab"), user(friendId, "Alice", "Cooper")], update: { _, updated in
+             return updated
+         })
+diff --git a/Telegram.xcodeproj/project.pbxproj b/Telegram.xcodeproj/project.pbxproj
+index 279aebee..39a7f11e 100644
+--- a/Telegram.xcodeproj/project.pbxproj
++++ b/Telegram.xcodeproj/project.pbxproj
+@@ -425,6 +425,7 @@
+ 		B0C0A0C1E0AB0000000000F1 /* MonochromeLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C0A0C1E0AB0000000000F2 /* MonochromeLab.swift */; };
+ 		11911074532703E22B5174AA /* LoomParityLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC2D8BD384931105E40BD4A /* LoomParityLab.swift */; };
+ 		E5A1B2C3D4E5F60718293A03 /* OfflineAccountSeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A1B2C3D4E5F60718293A04 /* OfflineAccountSeed.swift */; };
++		C0CE9D0000000000000000A1 /* ConceptsPredictedReplySeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0CE9D0000000000000000A2 /* ConceptsPredictedReplySeed.swift */; };
+ 		E5A1B2C3D4E5F60718293A05 /* LaunchTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A1B2C3D4E5F60718293A06 /* LaunchTimeline.swift */; };
+ 		D098C71B1D7E175A007784E4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D098C71A1D7E175A007784E4 /* Assets.xcassets */; };
+ 		D098C71E1D7E175A007784E4 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D098C71C1D7E175A007784E4 /* MainMenu.xib */; };
+@@ -1746,6 +1747,7 @@
+ 		B0C0A0C1E0AB0000000000F2 /* MonochromeLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonochromeLab.swift; sourceTree = "<group>"; };
+ 		2FC2D8BD384931105E40BD4A /* LoomParityLab.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LoomParityLab.swift; sourceTree = "<group>"; };
+ 		E5A1B2C3D4E5F60718293A04 /* OfflineAccountSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineAccountSeed.swift; sourceTree = "<group>"; };
++		C0CE9D0000000000000000A2 /* ConceptsPredictedReplySeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConceptsPredictedReplySeed.swift; sourceTree = "<group>"; };
+ 		E5A1B2C3D4E5F60718293A06 /* LaunchTimeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchTimeline.swift; sourceTree = "<group>"; };
+ 		D098C71A1D7E175A007784E4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+ 		D098C71F1D7E175A007784E4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+@@ -3416,6 +3418,7 @@
+ 				B0C0A0C1E0AB0000000000F2 /* MonochromeLab.swift */,
+ 				2FC2D8BD384931105E40BD4A /* LoomParityLab.swift */,
+ 				E5A1B2C3D4E5F60718293A04 /* OfflineAccountSeed.swift */,
++				C0CE9D0000000000000000A2 /* ConceptsPredictedReplySeed.swift */,
+ 				E5A1B2C3D4E5F60718293A06 /* LaunchTimeline.swift */,
+ 				F343E34DDD8D6F666FD8EEA8 /* AgentScripting.swift */,
+ 				C24949131E5B763F00D7ED5D /* ApplicationContext.swift */,
+@@ -5070,6 +5073,7 @@
+ 				B0C0A0C1E0AB0000000000F1 /* MonochromeLab.swift in Sources */,
+ 				11911074532703E22B5174AA /* LoomParityLab.swift in Sources */,
+ 				E5A1B2C3D4E5F60718293A03 /* OfflineAccountSeed.swift in Sources */,
++				C0CE9D0000000000000000A1 /* ConceptsPredictedReplySeed.swift in Sources */,
+ 				E5A1B2C3D4E5F60718293A05 /* LaunchTimeline.swift in Sources */,
+ 				C2BB120A1ED87C5A00BDE46A /* ControllerExtension.swift in Sources */,
+ 				292D78AE5009669021D1D476 /* FeatureControllerAliases.swift in Sources */,
+diff --git a/packages/ChatListUI/Sources/ChatListUI/MainShellLoomLibrary.swift b/packages/ChatListUI/Sources/ChatListUI/MainShellLoomLibrary.swift
+index a1ae1b05..42abac6e 100644
+--- a/packages/ChatListUI/Sources/ChatListUI/MainShellLoomLibrary.swift
++++ b/packages/ChatListUI/Sources/ChatListUI/MainShellLoomLibrary.swift
+@@ -76,7 +76,8 @@ public enum MainShellLoomLibrary {
+     static let chromeWidth: CGFloat = 340
+ 
+     static func connectingRecord(_ status: MainConnectingStatus?, measureWidth: Bool, palette: LoomTheme?, titleRegistry: LoomHostText) -> Value {
+-        guard let status else {
++        // Concept demo (Predicted Reply): the demo account is offline on purpose, hide the connecting pill.
++        guard let status, ProcessInfo.processInfo.environment["TG_CONCEPT_PREDICTED_REPLY"] != "1" else {
+             titleRegistry.unregister("status")
+             return .record(["visible": .bool(false), "text": .string(""), "progress": .bool(false), "width": .int(40)])
+         }
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatCompactMediaChrome.swift b/packages/ChatUI/Sources/ChatUI/ChatCompactMediaChrome.swift
+index 23767387..70400a23 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatCompactMediaChrome.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatCompactMediaChrome.swift
+@@ -29,7 +29,8 @@ extension ChatCompactChrome {
+         static func state(_ messages: [Message], updating: Bool) -> (sending: Bool, failed: Bool) {
+             var sending = updating
+             for message in messages {
+-                if message.flags.contains(.Failed) { return (false, true) }
++                // Demo: the offline account fails every send at once; draw it as "sending" (time + clock) until the demo ack.
++                if message.flags.contains(.Failed) { if ConceptsPredictedReply.isEnabled { sending = true; continue }; return (false, true) }
+                 sending = sending || message.flags.contains(.Unsent)
+                 if ChatCompactVisibilityBadge.hasPrivateNamespace(message) {
+                     let state = message.attributes.lazy.compactMap { ($0 as? EphemeralOutgoingMessageAttribute)?.state }.first
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatCompactTextFlight.swift b/packages/ChatUI/Sources/ChatUI/ChatCompactTextFlight.swift
+index 1b3c7470..44c360a5 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatCompactTextFlight.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatCompactTextFlight.swift
+@@ -46,6 +46,9 @@ final class ChatCompactTextFlight {
+             content.layer?.addSublayer(layer)
+         }
+         content.layer?.addSublayer(body)
++        if let host = bodyText.hosted?.host {
++            ConceptsPredictedReply.addFlightEmoji(lines: host.lines, origins: host.origins, to: body, host: row, context: item.context)
++        }
+         for part in layout.extras.parts {
+             if let layer = Self.textLayer(part.text, scale: scale) {
+                 content.layer?.addSublayer(layer)
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatController.swift b/packages/ChatUI/Sources/ChatUI/ChatController.swift
+index 28d6f2a2..b9539b19 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatController.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatController.swift
+@@ -3516,6 +3516,7 @@ open class ChatController<Context: AccountContextProtocol>: TelegramGenericViewC
+                                 }
+ 
+                                 if fwdIds.isEmpty, atDate == nil, !presentation.effectiveInput.inputText.trimmed.isEmpty, presentation.botMenu?.revealed != true, controller.historyState.isDownOfHistory {
++                                    ConceptsPredictedReply.prepareSend(controller.genericView.inputView.textView)
+                                     controller.textSendFlight?.launch(compactSource: rewrittenInput != nil)
+                                 }
+ 
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatHeaderBubblesView.swift b/packages/ChatUI/Sources/ChatUI/ChatHeaderBubblesView.swift
+index 18920560..1c9977ae 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatHeaderBubblesView.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatHeaderBubblesView.swift
+@@ -1098,7 +1098,7 @@ final class ChatHeaderBubblesView: View, InteractionContentViewProtocol {
+         case .online:
+             connectionText = nil
+         }
+-        if let connectionText {
++        if let connectionText, !ConceptsPredictedReply.isEnabled {
+             result = PeerStatusStringResult(result.title, .initialize(string: connectionText, color: theme.colors.grayText, font: .normal(.small)), presence: result.presence)
+         }
+ 
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatInputView.swift b/packages/ChatUI/Sources/ChatUI/ChatInputView.swift
+index ccd356fd..b384cf34 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatInputView.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatInputView.swift
+@@ -106,6 +106,7 @@ public class ChatInputView: View {
+     
+     private let sendActivityDisposable = MetaDisposable()
+     private let presentationDisposable = MetaDisposable()
++    private let predictedReplyDisposable = MetaDisposable()
+     public let ready = Promise<Bool>()
+     public weak var delegate:ChatInputDelegate?
+     public var chatInteraction: ChatInteraction {
+@@ -873,6 +874,7 @@ public class ChatInputView: View {
+         
+         updateAdditions(interaction.presentation, false)
+         
++        predictedReplyDisposable.set(ConceptsPredictedReply.attach(textView: textView, interaction: interaction))
+         var previousPresentation = interaction.presentation
+         presentationDisposable.set((interaction.presentationUpdates |> deliverOnMainQueue).start(next: { [weak self] update in
+             let previous = previousPresentation
+@@ -2407,6 +2409,7 @@ public class ChatInputView: View {
+     
+     deinit {
+         messageEffectArtworkDisposable.dispose()
++        predictedReplyDisposable.dispose()
+         messageEffectPlayer?.removeFromSuperview()
+         messageEffectFlight?.removeFromSuperview()
+         pluginAccessory?.close()
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatLoomHistoryModel.swift b/packages/ChatUI/Sources/ChatUI/ChatLoomHistoryModel.swift
+index d6f5115d..c3a9e4eb 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatLoomHistoryModel.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatLoomHistoryModel.swift
+@@ -1128,6 +1128,34 @@ final class ChatLoomHistoryModel: NSObject, ChatHistoryViewport, HostedRowOwner,
+         clipScroll(to: min(baseY + offset, clipBounds.maxY), animated: true, timingFunction: .linear, duration: 0.35)
+     }
+ 
++    /// Concepts: a scripted glide by `offset` with its own duration (Predicted Reply's video slides back to its first frame).
++    func conceptScrollUp(offset: CGFloat, duration: Double, completion: @escaping (Bool) -> Void) {
++        // Stepped by hand every display frame: one long animated scroll gets cut short (and jumps a screen first)
++        // as older rows load in above it; an absolute position per frame keeps the glide whole.
++        let from = destinationY ?? clipY, to = min(from + offset, maximumY), start = CACurrentMediaTime()
++        func ease(_ u: Double) -> Double {
++            // cubic-bezier(0.45, 0, 0.2, 1): soft start, long soft landing.
++            let x1 = 0.45, x2 = 0.2
++            var lo = 0.0, hi = 1.0, s = u
++            for _ in 0 ..< 30 {
++                s = (lo + hi) / 2
++                let x = 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s
++                if x < u { lo = s } else { hi = s }
++            }
++            return 3 * (1 - s) * s * s + s * s * s
++        }
++        // Positions are taken at each display frame's own target time, so every frame moves by its share of the curve.
++        ConceptGlide.run { [weak self] now in
++            guard let self else { return false }
++            let u = min(1, (now - start) / max(duration, 0.01))
++            // Straight to the list (the position engine would pull the model back to it), then sync the model.
++            self.surface?.surfaceShow(distance: max(0, from + (to - from) * CGFloat(ease(u)) - self.minimumY))
++            self.surfaceDidScroll()
++            if u >= 1 { completion(true) }
++            return u < 1
++        }
++    }
++
+     func historyScrollDown(offset: CGFloat) {
+         positionEngine?.inputStep(.keyboard, settleAfter: 0.4)
+         let baseY = destinationY ?? clipY
+@@ -2896,3 +2924,37 @@ final class ChatLoomHistoryModel: NSObject, ChatHistoryViewport, HostedRowOwner,
+         return result.reversed()
+     }
+ }
++
++/// Concepts: calls `step` on every display frame with that frame's target time until it returns false.
++final class ConceptGlide: NSObject {
++    private static var active: [ConceptGlide] = []
++    private let step: (CFTimeInterval) -> Bool
++    private var link: AnyObject?
++
++    private init(_ step: @escaping (CFTimeInterval) -> Bool) { self.step = step }
++
++    static func run(_ step: @escaping (CFTimeInterval) -> Bool) {
++        let glide = ConceptGlide(step)
++        guard #available(macOS 14.0, *), let view = NSApp.windows.first(where: { $0.isVisible })?.contentView else {
++            _ = step(CACurrentMediaTime() + 3600)
++            return
++        }
++        active.append(glide)
++        glide.start(view)
++    }
++
++    @available(macOS 14.0, *)
++    private func start(_ view: NSView) {
++        let link = view.displayLink(target: self, selector: #selector(tick(_:)))
++        self.link = link
++        link.add(to: .main, forMode: .common)
++    }
++
++    @available(macOS 14.0, *)
++    @objc private func tick(_ link: CADisplayLink) {
++        if !step(link.targetTimestamp) {
++            link.invalidate()
++            Self.active.removeAll { $0 === self }
++        }
++    }
++}
+diff --git a/packages/ChatUI/Sources/ChatUI/ChatTextSendFlight.swift b/packages/ChatUI/Sources/ChatUI/ChatTextSendFlight.swift
+index 24f46ecd..d470972b 100644
+--- a/packages/ChatUI/Sources/ChatUI/ChatTextSendFlight.swift
++++ b/packages/ChatUI/Sources/ChatUI/ChatTextSendFlight.swift
+@@ -260,8 +260,11 @@ final class ChatTextSendFlight {
+             hiddenViews += input.subviews.filter { $0 is NSTextInsertionIndicator && !$0.isHidden }
+         }
+         hiddenViews.forEach { $0.isHidden = true }
+-        let snapshot = scrollView.snapshot._cgImage
++        var snapshot = scrollView.snapshot._cgImage
+         hiddenViews.forEach { $0.isHidden = false }
++        if let image = snapshot {
++            snapshot = ConceptsPredictedReply.drawEmoji(textView.emojis, over: image, of: scrollView)
++        }
+         input.insertionPointColor = insertionPointColor
+         guard let snapshot else {
+             note("launch refused: no snapshot of \(scrollView.bounds)")
+@@ -287,7 +290,7 @@ final class ChatTextSendFlight {
+         }
+         var knownStableIds = Set<AnyHashable>()
+         view.history.enumerateItems(with: { item in
+-            if let item = item as? ChatHistoryMessageRow, let message = item.message, !message.flags.contains(.Incoming), !requiresUnsent || message.flags.contains(.Unsent) {
++            if let item = item as? ChatHistoryMessageRow, let message = item.message, !message.flags.contains(.Incoming), !requiresUnsent || message.flags.contains(.Unsent) || ConceptsPredictedReply.sendsAsUnsent(message) {
+                 knownStableIds.insert(item.stableId)
+             }
+             return true
+@@ -343,7 +346,7 @@ final class ChatTextSendFlight {
+         var candidate: (item: ChatCompactTextItem, index: MessageIndex)?
+         view.history.enumerateVisibleItems(with: { item in
+             if let compact = item as? ChatCompactTextItem, let message = compact.message,
+-               !message.flags.contains(.Incoming), !pending.requiresUnsent || message.flags.contains(.Unsent), !pending.knownStableIds.contains(item.stableId) {
++               !message.flags.contains(.Incoming), !pending.requiresUnsent || message.flags.contains(.Unsent) || ConceptsPredictedReply.sendsAsUnsent(message), !pending.knownStableIds.contains(item.stableId) {
+                 let index = MessageIndex(message)
+                 if candidate.map({ $0.index <= index }) ?? true {
+                     candidate = (compact, index)
+diff --git a/packages/ChatUI/Sources/ChatUI/MediaAnimatedStickerView.swift b/packages/ChatUI/Sources/ChatUI/MediaAnimatedStickerView.swift
+index e1ee489f..28596a05 100644
+--- a/packages/ChatUI/Sources/ChatUI/MediaAnimatedStickerView.swift
++++ b/packages/ChatUI/Sources/ChatUI/MediaAnimatedStickerView.swift
+@@ -326,14 +326,20 @@ public class MediaAnimatedStickerView: ChatMediaContentView {
+                     if self.playOnHover == true {
+                         playPolicy = .framesCount(0)
+                     }
++                    // Predicted Reply video: Mia's sticker waves once and rests on its last frame.
++                    if ConceptsPredictedReply.isEnabled {
++                        playPolicy = .onceEnd
++                    }
+                     var soundEffect: LottieSoundEffect? = nil
+                     if file.isEmojiAnimatedSticker, let emoji = file.stickerText {
+                         if let file = EmojiesSoundConfiguration.sound(for: emoji, appConfiguration: context.appConfiguration) {
+                             soundEffect = LottieSoundEffect(file: file, postbox: context.account.postbox, triggerOn: 1)
+                         }
+                     }
+-                    let maximumFps: Int = size.width < 200 && !file.isEmojiAnimatedSticker ? size.width <= 30 ? 30 : 30 : 60
+-                    let cache: ASCachePurpose = params?.cache ?? (size.width < 200 ? .temporaryLZ4(.effect) : self.parent != nil ? .temporaryLZ4(.chat) : .none)
++                    // Predicted Reply video: the 30 fps cap plays the chat sticker at about half speed in the recording.
++                    let maximumFps: Int = ConceptsPredictedReply.isEnabled ? 60 : size.width < 200 && !file.isEmojiAnimatedSticker ? size.width <= 30 ? 30 : 30 : 60
++                    // Predicted Reply video: frames straight from the renderer, the LZ4 cache pass drops frames on the first loop.
++                    let cache: ASCachePurpose = ConceptsPredictedReply.isEnabled && ProcessInfo.processInfo.environment["TG_CONCEPT_STICKER_CACHE"] != "1" ? .none : params?.cache ?? (size.width < 200 ? .temporaryLZ4(.effect) : self.parent != nil ? .temporaryLZ4(.chat) : .none)
+                     let fitzModifier = file.animatedEmojiFitzModifier
+                     
+                     
+@@ -347,7 +353,7 @@ public class MediaAnimatedStickerView: ChatMediaContentView {
+                     }
+                     let effective = size
+                     
+-                    self.sticker = LottieAnimation(compressed: data, key: LottieAnimationEntryKey(key: .media(file.id), size: effective, fitzModifier: fitzModifier, colors: parameters?.colors ?? [], mirror: mirror), type: type, cachePurpose: cache, playPolicy: playPolicy, maximumFps: maximumFps, colors: parameters?.colors ?? [], soundEffect: soundEffect, postbox: self.context?.account.postbox, metalSupport: false)
++                    self.sticker = LottieAnimation(compressed: data, key: LottieAnimationEntryKey(key: .media(file.id), size: effective, fitzModifier: fitzModifier, colors: parameters?.colors ?? [], mirror: mirror), type: type, cachePurpose: cache, playPolicy: playPolicy, maximumFps: maximumFps, colors: parameters?.colors ?? [], soundEffect: soundEffect, postbox: self.context?.account.postbox, runOnQueue: ConceptsPredictedReply.isEnabled ? ConceptsPredictedReply.stickerQueue : lottieStateQueue, metalSupport: false)
+                     
+                     self.fetchStatus = .Local
+                 } else {
+diff --git a/packages/InlineStickerLayer/Sources/InlineStickerLayer/InlineStickerItemLayer.swift b/packages/InlineStickerLayer/Sources/InlineStickerLayer/InlineStickerItemLayer.swift
+index a59c0183..0c10d7ac 100644
+--- a/packages/InlineStickerLayer/Sources/InlineStickerLayer/InlineStickerItemLayer.swift
++++ b/packages/InlineStickerLayer/Sources/InlineStickerLayer/InlineStickerItemLayer.swift
+@@ -153,6 +153,17 @@ private final class MultiTargetContextCache {
+     }
+ }
+ 
++/// Predicted Reply video: `TG_CONCEPT_PREDICTED_REPLY_LOG=/path` traces the demo's emoji (ids 7 770 95x) from creation to first frame.
++func conceptEmojiLog(_ text: @autoclosure () -> String) {
++    guard let path = ProcessInfo.processInfo.environment["TG_CONCEPT_PREDICTED_REPLY_LOG"] else { return }
++    let line = text()
++    guard line.contains("id=777095") else { return }
++    guard let handle = FileHandle(forWritingAtPath: path) ?? (FileManager.default.createFile(atPath: path, contents: nil) ? FileHandle(forWritingAtPath: path) : nil) else { return }
++    handle.seekToEndOfFile()
++    handle.write("\(CFAbsoluteTimeGetCurrent()) \(line)\n".data(using: .utf8)!)
++    handle.closeFile()
++}
++
+ public final class InlineStickerView: Control {
+     private let isPlayable: Bool
+     public let controlContent: Bool
+@@ -455,7 +466,9 @@ public final class InlineStickerItemLayer : SimpleLayer {
+             }
+         }
+ 
++        conceptEmojiLog("init id=\(emoji.fileId) size=\(size) file=\(emoji.file != nil) layer=\(Unmanaged.passUnretained(self).toOpaque())")
+         self.infoDisposable = signal.start(next: { [weak self] file in
++            if let self { conceptEmojiLog("file id=\(emoji.fileId) ok=\(file != nil) layer=\(Unmanaged.passUnretained(self).toOpaque())") }
+             self?.file = file
+             self?.updateSize(size: size, sync: self?.synchronyous == true)
+         })
+@@ -635,6 +648,7 @@ public final class InlineStickerItemLayer : SimpleLayer {
+         if let animation = animation {
+             self.sourceAnimation = animation
+         }
++        conceptEmojiLog("set id=\(self.fileId) anim=\(animation != nil) playable=\(String(describing: self.isPlayable)) stopped=\(stopped) window=\(self.superview?.window != nil) layer=\(Unmanaged.passUnretained(self).toOpaque())")
+         if let animation = animation, let isPlayable = self.isPlayable, isPlayable, !stopped {
+             weak let layer: InlineStickerItemLayer? = self
+             let key: MultiTargetContextCache.Key = .init(key: animation.key, unique: unique)
+@@ -664,6 +678,7 @@ public final class InlineStickerItemLayer : SimpleLayer {
+                         }
+                     }
+                     #endif
++                    if layer?.contents == nil, let layer { conceptEmojiLog("first id=\(layer.fileId) layer=\(Unmanaged.passUnretained(layer).toOpaque())") }
+                     layer?.contents = image
+                     if layer?.isPreviousPreview == true {
+                         layer?.animateContents()
+@@ -777,8 +792,10 @@ public final class InlineStickerItemLayer : SimpleLayer {
+                     return nil
+                 } |> deliverOnMainQueue).start(next: { [weak self] data in
+                     if let data = data {
+-                        let maximumFps: Int = 30
+-                        var cache: ASCachePurpose = .temporaryLZ4(.effect)
++                        // Predicted Reply video: emoji in the text at 60 frames/s, unpacked once and buffered (see `TG_CONCEPT_STICKER_PREROLL`).
++                        let concept = ProcessInfo.processInfo.environment["TG_CONCEPT_PREDICTED_REPLY"] == "1" && !synchronyous
++                        let maximumFps: Int = concept ? 60 : 30
++                        var cache: ASCachePurpose = concept ? .none : .temporaryLZ4(.effect)
+                         let colors = self?.getColors?(file) ?? []
+                         if !colors.isEmpty {
+                             cache = .none
+@@ -791,7 +808,7 @@ public final class InlineStickerItemLayer : SimpleLayer {
+                         } else {
+                             type = .lottie
+                         }
+-                        self?.set(LottieAnimation(compressed: data, key: LottieAnimationEntryKey(key: .media(file.id), size: aspectSize, colors: colors), type: type, cachePurpose: cache, playPolicy: playPolicy, maximumFps: maximumFps, colors: colors, runOnQueue: synchronyous ? .mainQueue() : lottieStateQueue, metalSupport: false))
++                        self?.set(LottieAnimation(compressed: data, key: LottieAnimationEntryKey(key: .media(file.id), size: aspectSize, colors: colors), type: type, cachePurpose: cache, playPolicy: playPolicy, maximumFps: maximumFps, colors: colors, runOnQueue: synchronyous ? .mainQueue() : concept ? conceptEmojiQueue : lottieStateQueue, metalSupport: false))
+ 
+                     } else {
+                         self?.set(nil)
+@@ -915,6 +932,7 @@ public final class InlineStickerItemLayer : SimpleLayer {
+     }
+ 
+     deinit {
++        conceptEmojiLog("deinit id=\(self.fileId) layer=\(Unmanaged.passUnretained(self).toOpaque())")
+         fetchDisposable.dispose()
+         infoDisposable?.dispose()
+         previewDisposable?.dispose()
+diff --git a/packages/InputTextView/Sources/InputTextView/UIInputView.swift b/packages/InputTextView/Sources/InputTextView/UIInputView.swift
+index 4ba9be25..482f5ed1 100644
+--- a/packages/InputTextView/Sources/InputTextView/UIInputView.swift
++++ b/packages/InputTextView/Sources/InputTextView/UIInputView.swift
+@@ -156,6 +156,9 @@ public final class TextView_Interactions {
+ 
+ 
+ public final class UITextView : View, ChatInputTextViewDelegate {
++    /// Predicted Reply demo: the emoji files, so the field, the hint and the sent message have them at once
++    /// (the message carries them as inline media and its bubble draws them without a lookup).
++    public static var predictedReplyEmojiFiles: [Int64: TelegramMediaFile] = [:]
+     public var allowsContentMutation: (() -> Bool)? {
+         get { interactions.allowsContentMutation }
+         set {
+@@ -508,8 +511,45 @@ public final class UITextView : View, ChatInputTextViewDelegate {
+         observeInput()
+         addSubview(view)
+         view.delegate = self
++        view.predictedReply.apply = { [weak self] text in
++            // Known emoji go in as animated custom emoji, like the ones picked from the panel.
++            let string = NSMutableAttributedString(string: text)
++            for (emoji, fileId) in PredictedReplyController.customEmoji {
++                var from = 0
++                let ns = text as NSString
++                while from < ns.length {
++                    let range = ns.range(of: emoji, range: NSRange(location: from, length: ns.length - from))
++                    if range.location == NSNotFound { break }
++                    string.addAttribute(TextInputAttributes.customEmoji, value: TextInputTextCustomEmojiAttribute(fileId: fileId, file: UITextView.predictedReplyEmojiFiles[fileId], emoji: emoji), range: range)
++                    from = range.location + range.length
++                }
++            }
++            self?.interactions.update { _ in Updated_ChatTextInputState(inputText: string, selectionRange: (text as NSString).length ..< (text as NSString).length) }
++        }
++        view.predictedReply.emojiView = { [weak self] fileId, emoji, size in
++            guard let context = self?.context else { return nil }
++            let view = InputAnimatedEmojiAttach(frame: size.bounds)
++            view.set(TextInputTextCustomEmojiAttribute(fileId: fileId, file: UITextView.predictedReplyEmojiFiles[fileId], emoji: emoji), size: size, context: context, textColor: .white, playPolicy: .loop)
++            return view
++        }
++        view.predictedReply.emojiLayer = { [weak self] fileId, emoji, size, superview in
++            guard let context = self?.context else { return nil }
++            let layer = InlineStickerItemLayer(account: context.account, inlinePacksContext: context.inlinePacksContext, emoji: TextInputTextCustomEmojiAttribute(fileId: fileId, file: UITextView.predictedReplyEmojiFiles[fileId], emoji: emoji), size: size, playPolicy: .loop, textColor: .white)
++            layer.superview = superview
++            layer.isPlayable = true
++            return layer
++        }
+         
+         self.view.emojiViewProvider = { [weak self] attachment, size, theme in
++            // Predicted Reply demo: the suggestion's emoji at the one size its hint, letter swap and fill use, so all of them
++            // share one looping player and stay in step when one hands over to another.
++            if let side = self?.view.predictedReply.emojiSide(for: attachment.fileId) {
++                let view = InputAnimatedEmojiAttach(frame: size.bounds)
++                if let context = self?.context {
++                    view.set(attachment, size: NSSize(width: side, height: side), context: context, textColor: theme.textColor, playPolicy: .loop)
++                }
++                return view
++            }
+             let rect = size.bounds.insetBy(dx: -1.5, dy: -1.5)
+             let view = InputAnimatedEmojiAttach(frame: rect)
+             if let context = self?.context, let interactions = self?.interactions {
+diff --git a/packages/InputView/Sources/InputView/ChatInputTextView.swift b/packages/InputView/Sources/InputView/ChatInputTextView.swift
+index ffa61d85..56d4b442 100644
+--- a/packages/InputView/Sources/InputView/ChatInputTextView.swift
++++ b/packages/InputView/Sources/InputView/ChatInputTextView.swift
+@@ -274,6 +274,11 @@ open class ChatInputTextView: ScrollView, NSTextViewDelegate {
+ 
+     
+     private let containerView = View()
++
++    public private(set) lazy var predictedReply = PredictedReplyController(host: self)
++    var predictedReplyContainer: NSView { containerView }
++    var predictedReplyEmojiContent: NSView { emojiContent }
++    func predictedReplyDidChangeGhost() { updatePlaceholder(animated: false) }
+     
+     public var selectedRange: NSRange {
+         get {
+@@ -312,6 +317,7 @@ open class ChatInputTextView: ScrollView, NSTextViewDelegate {
+     
+     public func addUndoItem(_ item: InputViewUndoItem) {
+         self.textView.addUndoItem(item)
++        self.predictedReply.textDidChange()
+         self.updatePlaceholder(animated: true)
+     }
+     
+@@ -403,6 +409,7 @@ open class ChatInputTextView: ScrollView, NSTextViewDelegate {
+     
+ 
+     @objc public func textDidChange(_ notification: Notification) {
++        self.predictedReply.textDidChange()
+         self.updatePlaceholder(animated: true)
+ 
+         CATransaction.begin()
+@@ -502,12 +509,13 @@ open class ChatInputTextView: ScrollView, NSTextViewDelegate {
+         }
+         
+         self.textView.updateLayout(size: size)
++        self.predictedReply.layout()
+         
+         self.verticalScrollElasticity = self.contentView.documentRect.height <= self.frame.height ? .none : .allowed
+     }
+     
+     private func updatePlaceholder(animated: Bool) {
+-        if let placeholderString = placeholderString, self.attributedText.string.isEmpty {
++        if let placeholderString = placeholderString, self.attributedText.string.isEmpty, !self.predictedReply.isShowingGhost {
+             let current: NSView & ChatInputTextLabel
+             let isNew: Bool
+             if let view = self.placeholder {
+@@ -1570,6 +1578,10 @@ public final class InputTextView: BaseTextView, NSLayoutManagerDelegate, NSTextS
+         if let delegate = self.customDelegate {
+             if delegate.inputViewIsEnabled(theEvent) {
+ 
++                if PredictedReplyController.handleKey(theEvent, in: self.enclosingScrollView) {
++                    return
++                }
++
+                 if isEnterEvent(theEvent) && !self.hasMarkedText() {
+ 
+                     let result = delegate.inputViewProcessEnter(theEvent)
+diff --git a/packages/TelegramMedia/Sources/LottiePlayer.swift b/packages/TelegramMedia/Sources/LottiePlayer.swift
+index 84b39d2e..00f85ee7 100644
+--- a/packages/TelegramMedia/Sources/LottiePlayer.swift
++++ b/packages/TelegramMedia/Sources/LottiePlayer.swift
+@@ -84,6 +84,8 @@ final class RenderAtomic<T> {
+ public let lottieThreadPool: ThreadPool = ThreadPool(threadCount: 4, threadPriority: 1.0)
+ private let webPThreadPool = ThreadPool(threadCount: 4, threadPriority: 1.0)
+ public let lottieStateQueue = Queue(name: "lottieStateQueue", qos: .default)
++/// Predicted Reply video: animated emoji in the text play here, away from the shared queue that the chat keeps busy.
++public let conceptEmojiQueue = Queue(name: "concepts.emoji", qos: .userInteractive)
+ private let lottieInitializationQueue: OperationQueue = {
+     let queue = OperationQueue()
+     queue.name = "lottieInitializationQueue"
+@@ -684,6 +686,30 @@ func lottieRetryDelay(attempts: Int) -> Double {
+ }
+ 
+ private let lottieInitializationAttempts = 6
++/// Predicted Reply video: extra ticks on the display refresh for the buffered chat sticker; the shared dispatch timer
++/// fires 8–50 ms apart while the chat animates.
++private final class ConceptVsync {
++    private var link: CVDisplayLink?
++
++    init(queue: Queue, tick: @escaping () -> Void) {
++        var link: CVDisplayLink?
++        CVDisplayLinkCreateWithActiveCGDisplays(&link)
++        guard let link else { return }
++        CVDisplayLinkSetOutputHandler(link) { _, _, _, _, _ in
++            queue.async(tick)
++            return kCVReturnSuccess
++        }
++        CVDisplayLinkStart(link)
++        self.link = link
++    }
++
++    deinit {
++        if let link {
++            CVDisplayLinkStop(link)
++        }
++    }
++}
++
+ private final class PlayerRenderer {
+     
+     private var soundEffect: LottieSoundEffect?
+@@ -694,6 +720,7 @@ private final class PlayerRenderer {
+     private let updateState:(LottiePlayerState)->Void
+     private let displayFrame: (RenderedFrame, LottieRunLoop)->Void
+     private var renderToken: RenderFpsToken?
++    fileprivate var conceptVsync: ConceptVsync?
+     private let release:()->Void
+     private var displayReleased = false
+     private var maxRefreshRate: Int = 60
+@@ -908,7 +935,24 @@ private final class PlayerRenderer {
+         
+         let runOnQueue = animation.runOnQueue
+         
+-        let maximum_renderer_frames: Int = Thread.isMainThread ? 2 : maximum_rendered_frames
++        // Predicted Reply video: the chat sticker is drawn out of process one frame at a time (~30 frames/s at 480 px), so with
++        // `TG_CONCEPT_STICKER_PREROLL=N` playback holds the first frame until N frames are buffered, then runs at 60 Hz.
++        let conceptPreroll: Int = {
++            guard ProcessInfo.processInfo.environment["TG_CONCEPT_PREDICTED_REPLY"] == "1", self.animation.type == .lottie, self.animation.maximumFps >= 60, case .none = self.animation.cache else { return 0 }
++            guard let preroll = Int(ProcessInfo.processInfo.environment["TG_CONCEPT_STICKER_PREROLL"] ?? ""), preroll > 0 else { return 0 }
++            // Emoji in the text are small and render fast: they start at once (one frame), on the same display clock as the sticker.
++            return self.animation.key.size.width < 100 ? 1 : preroll
++        }()
++        let maximum_renderer_frames: Int = conceptPreroll > 0 ? 180 : (Thread.isMainThread ? 2 : maximum_rendered_frames)
++        var prerolling: Bool = conceptPreroll > 0
++        // Once buffered, frames follow the wall clock: a late tick skips to the frame that is due, so the motion keeps its speed.
++        var conceptClock: CFAbsoluteTime = 0
++        var conceptShown = 0
++        if let path = ProcessInfo.processInfo.environment["TG_CONCEPT_STICKER_LOG"], let handle = FileHandle(forWritingAtPath: path) {
++            handle.seekToEndOfFile()
++            handle.write("\(CFAbsoluteTimeGetCurrent()) play type=\(self.animation.type) fps=\(self.animation.maximumFps) cache=\(self.animation.cache) key=\(self.animation.key) preroll=\(conceptPreroll)\n".data(using: .utf8)!)
++            handle.closeFile()
++        }
+         
+         let fps: Int = max(1, min(player.fps, max(30, maxRefreshRate)))
+         let mainFps: Int = player.mainFps
+@@ -997,12 +1041,43 @@ private final class PlayerRenderer {
+                     guard let state = stateValue else {
+                         return stateValue
+                     }
++                    if prerolling {
++                        if state.frames.count < min(conceptPreroll, Int(state.endFrame - state.startFrame)) {
++                            cancelled = state.cancelled
++                            hungry = starvation.with { CFAbsoluteTimeGetCurrent() >= $0.retryAt }
++                            return state
++                        }
++                        prerolling = false
++                        if let path = ProcessInfo.processInfo.environment["TG_CONCEPT_STICKER_LOG"], let handle = FileHandle(forWritingAtPath: path) {
++                            handle.seekToEndOfFile()
++                            handle.write("\(CFAbsoluteTimeGetCurrent()) preroll done frames=\(state.frames.count)\n".data(using: .utf8)!)
++                            handle.closeFile()
++                        }
++                    }
+                     guard !state.frames.isEmpty else {
+                         cancelled = state.cancelled
+                         hungry = starvation.with { CFAbsoluteTimeGetCurrent() >= $0.retryAt }
+                         return state
+                     }
++                    if conceptPreroll > 0 {
++                        let now = CFAbsoluteTimeGetCurrent()
++                        if conceptClock == 0 {
++                            conceptClock = now
++                        }
++                        if conceptShown > Int((now - conceptClock) * Double(fps)) {
++                            cancelled = state.cancelled
++                            return state
++                        }
++                    }
+                     current = state.takeFirst()
++                    if conceptPreroll > 0 {
++                        let due = Int((CFAbsoluteTimeGetCurrent() - conceptClock) * Double(fps))
++                        while conceptShown < due, !state.frames.isEmpty {
++                            current = state.takeFirst()
++                            conceptShown += 1
++                        }
++                        conceptShown += 1
++                    }
+                     hungry = state.frames.count < maximum_renderer_frames - 1 && starvation.with { CFAbsoluteTimeGetCurrent() >= $0.retryAt }
+                     cancelled = state.cancelled
+                     return state
+@@ -1014,6 +1089,11 @@ private final class PlayerRenderer {
+                         let displayFrame = renderer.displayFrame
+                         let updateState = renderer.updateState
+                         displayFrame(current, .init(fps: fps))
++                        if conceptPreroll > 0, let path = ProcessInfo.processInfo.environment["TG_CONCEPT_STICKER_LOG"], let handle = FileHandle(forWritingAtPath: path) {
++                            handle.seekToEndOfFile()
++                            handle.write("\(CFAbsoluteTimeGetCurrent()) show \(current.frame) d=\(current.duration) fps=\(fps)\n".data(using: .utf8)!)
++                            handle.closeFile()
++                        }
+                         playedCount += 1
+                         if current.frame > 0 {
+                             if currentPlayerState != .playing {
+@@ -1118,6 +1198,11 @@ private final class PlayerRenderer {
+                                 }
+                                 renderer.renderToken = token
+                             }
++                            if conceptPreroll > 0, renderer.conceptVsync == nil {
++                                renderer.conceptVsync = ConceptVsync(queue: runOnQueue) {
++                                    renderNext?()
++                                }
++                            }
+                         }
+                         
+                     }
